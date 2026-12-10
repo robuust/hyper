@@ -284,3 +284,32 @@ it('executes link fragments and enforces schema restrictions in both typed field
         Craft::$app->fields->deleteField($text);
     }
 });
+
+it('resolves custom attributes when GraphQL types load lazily', function() {
+    $field = F::hyperField(['linkTypes' => [Url::class]]);
+    $section = F::entrySection($field);
+    $owner = F::plainEntry($section, 'Lazy owner', [$field->handle => [F::urlLinkPayload('https://example.test/lazy', 'Lazy link')]]);
+    $type = Craft::$app->entries->getEntryTypesBySectionId($section->id)[0];
+    $schema = new GqlSchema(['uid' => StringHelper::UUID(), 'name' => 'Lazy types', 'scope' => [
+        'sections.' . $section->uid . ':read',
+    ]]);
+    $general = Craft::$app->getConfig()->getGeneral();
+    $lazy = $general->lazyGqlTypes;
+    $original = Craft::$app->gql;
+    $original->flushCaches();
+    $gql = new \craft\services\Gql();
+    Craft::$app->set('gql', $gql);
+    $general->lazyGqlTypes = true;
+
+    try {
+        $result = $gql->executeQuery($schema, '{ entries(id: ' . $owner->id . ') { ... on ' . $type->handle . '_Entry { ' . $field->handle . ' { customAttributes } } } }', debugMode: true);
+
+        expect($result['errors'] ?? [])->toBe([], json_encode($result));
+        expect($result['data']['entries'][0][$field->handle][0]['customAttributes'])->toBeArray();
+    } finally {
+        $general->lazyGqlTypes = $lazy;
+        $gql->flushCaches();
+        Craft::$app->set('gql', $original);
+        $original->flushCaches();
+    }
+});

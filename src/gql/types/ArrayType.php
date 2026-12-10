@@ -5,6 +5,9 @@ use craft\gql\GqlEntityRegistry;
 
 use GraphQL\Type\Definition\ScalarType;
 
+/**
+ * Structured custom attributes, registered under the name it has in the schema so lazily loaded schemas can resolve it.
+ */
 class ArrayType extends ScalarType
 {
     // Static Methods
@@ -12,12 +15,12 @@ class ArrayType extends ScalarType
 
     public static function getType()
     {
-        return GqlEntityRegistry::getEntity(self::getName()) ?: GqlEntityRegistry::createEntity(self::getName(), new self());
+        return GqlEntityRegistry::getEntity(self::getName()) ?: GqlEntityRegistry::createEntity(self::getName(), new self(['name' => self::getName()]));
     }
 
     public static function getName(): string
     {
-        return 'ArrayType';
+        return 'HyperArrayType';
     }
 
 
